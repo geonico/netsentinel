@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NetSentinel</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d="M12 2 3 6v6c0 5 3.8 9.4 9 10 5.2-.6 9-5 9-10V6l-9-4z" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <circle cx="12" cy="9" r="1.6" fill="currentColor"/><circle cx="8" cy="14" r="1.6" fill="currentColor"/><circle cx="16" cy="14" r="1.6" fill="currentColor"/>
+        <path d="M12 9 8 14h8z" fill="none" stroke="currentColor" stroke-width="1.2"/>
+      </svg>
+      <span>NetSentinel</span>
+    </div>
+    <nav>
+      <a href="#/" data-nav="dashboard">Dashboard</a>
+      <a href="#/inventory" data-nav="inventory">Inventory</a>
+      <a href="#/compliance" data-nav="compliance">Compliance</a>
+      <a href="#/discovery" data-nav="discovery">Discovery</a>
+    </nav>
+    <div class="sidebar-foot">Prototype · sample data</div>
+  </aside>
+  <main id="view" tabindex="-1"></main>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
