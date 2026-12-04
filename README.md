@@ -31,6 +31,20 @@ docker run -p 8000:8000 netsentinel
 Open http://127.0.0.1:8000. API docs are at http://127.0.0.1:8000/docs.
 To uninstall, delete this folder.
 
+## Record a demo video
+
+After installing, record a narrated ~2-minute walkthrough (captions + visible cursor):
+
+```bash
+demo/record_demo.sh                 # Windows: demo\record_demo.bat
+demo/record_demo.sh --speed 1.3     # slower pacing; --headed to watch it run
+```
+
+The first run installs Playwright and a Chromium build into `.venv` (about 150 MB download).
+It starts the app if it isn't already running and writes `demo/netsentinel-demo.webm`
+(plus an `.mp4` if ffmpeg is installed). On a minimal Linux server Chromium may need
+system libraries once: `sudo .venv/bin/python -m playwright install-deps chromium`.
+
 ## What's in it
 
 | Page | What you can do |
@@ -49,6 +63,7 @@ app/compliance.py  regex policy rules (require / forbid) per vendor family
 app/store.py       in-memory inventory, config history, diff, simulated discovery
 app/main.py        FastAPI routes (/api/...) + static file serving
 static/            single-page UI (vanilla JS, hash routing)
+demo/              Playwright script that records the demo video
 ```
 
 ## Going from prototype to real
