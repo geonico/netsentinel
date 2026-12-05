@@ -7,14 +7,18 @@ Usage (from the netsentinel folder, after ./install.sh):
 or directly:
     .venv/bin/python demo/record_demo.py [--url http://127.0.0.1:8000] [--out demo/netsentinel-demo.webm]
 
-If nothing is listening at --url, the script starts the app itself and stops it
-when done. Output is a WebM video; if ffmpeg is on PATH an MP4 copy is made too.
+If nothing is listening at --url, the script starts the app itself in demo mode
+(with a throwaway database) and stops it when done. To record against an app you
+already started with "./run.sh --demo", pass --user and --password. Output is a WebM video; if ffmpeg is on PATH an MP4 copy is made too.
 """
 import argparse
+import os
 import shutil
+import tempfile
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -104,6 +108,14 @@ class Demo:
         self.page.wait_for_load_state("networkidle")
 
 
+def login(page, user, password):
+    page.wait_for_selector("#login-form input[name=username]", state="visible")
+    page.fill("#login-form input[name=username]", user)
+    page.fill("#login-form input[name=password]", password)
+    page.click("#login-form button[type=submit]")
+    page.wait_for_selector(".kpi")
+
+
 def script(d: Demo):
     p = d.page
     # 1. Dashboard
@@ -115,12 +127,14 @@ def script(d: Demo):
     d.move_to(p.locator(".bar-row").first)
     d.say("Violations by severity, and compliance by site", "Every bar links to the detail behind it", 3.5)
     d.scroll(500)
-    d.say("Recent configuration changes", "Who changed what, and a link straight to the diff", 3.5)
+    d.say("Firewall policy risk and recent configuration changes",
+          "Who changed what, with a link straight to the diff", 3.5)
     d.scroll(-500)
 
     # 2. Inventory
     d.nav("inventory")
-    d.say("Inventory: 15 Cisco, Arista and Juniper devices across 4 sites", hold=3)
+    d.say("Inventory: routers, switches and firewalls from six platforms",
+          "Add devices by hand, from discovery, and back them all up on a schedule", 3.5)
     d.type(p.locator("#f-q"), "9300")
     d.say("Search by hostname, IP, model or OS", hold=2.5)
     p.locator("#f-q").fill("")
@@ -176,7 +190,22 @@ def script(d: Demo):
     d.scroll(400)
     d.wait(1)
 
-    # 8. Discovery
+    # 8. Firewall policy audit
+    d.nav("firewall")
+    d.say("Firewall audit: rulebases parsed from Palo Alto, FortiGate, ASA and SRX configs",
+          "12 checks: any-any rules, risky services from the internet, shadowed and unused rules...", 4.5)
+    d.click(p.locator('tr[data-check="FW-002"]'))
+    d.say("Click a check to list every rule that triggers it", hold=3)
+    d.click(p.locator('#find-body details summary'))
+    d.say("Each finding explains the risk and what to do about it", hold=3.5)
+    d.scroll(-2000)
+    d.click(p.locator('a[href="#/device/lon-edge-fw01?tab=policy"]'))
+    p.wait_for_selector("table.rules")
+    d.say("Policy audit tab: the full rulebase with findings inline", "Objects resolved, hit counts, logging, expiry", 4)
+    d.scroll(450)
+    d.wait(1.5)
+
+    # 9. Discovery
     d.nav("discovery")
     d.say("Discovery: find devices that aren't managed yet", hold=3)
     d.click(p.locator('.chip[data-p="10.10.0.0/24"]'), pause=0.4)
@@ -185,12 +214,16 @@ def script(d: Demo):
     p.wait_for_selector("#scan-out table")
     d.wait(1)
     d.say("Hosts are sorted into managed, new, and ping-only", hold=3.5)
-    add = p.locator("[data-add]")
+    add = p.locator("tr:has(.pill.new) [data-i]")
     if add.count():
-        d.click(add, pause=0.6)
-        d.say("Add to inventory: first backup and compliance check happen immediately", hold=4)
+        d.click(add, pause=0.8)
+        d.say("Pick the platform, site and credential profile", hold=2.5)
+        d.click(p.locator("#dlg-ok"), pause=1.0)
+        d.say("Added: the first backup and compliance check run immediately", hold=3.5)
 
-    # 9. Back to inventory
+    # 10. Settings and back to inventory
+    d.nav("settings")
+    d.say("Settings: encrypted credential profiles, nightly backup schedule, users", hold=4)
     d.nav("inventory")
     d.say("The new device is now managed, alongside the rest", hold=3.5)
     d.nav("dashboard")
@@ -201,8 +234,10 @@ def script(d: Demo):
 
 def reachable(url):
     try:
-        urllib.request.urlopen(url + "/api/summary", timeout=2)
+        urllib.request.urlopen(url + "/api/meta", timeout=2)
         return True
+    except urllib.error.HTTPError:
+        return True  # 401: up, just not signed in
     except Exception:
         return False
 
@@ -213,15 +248,23 @@ def main():
     ap.add_argument("--out", default=str(ROOT / "demo" / "netsentinel-demo.webm"))
     ap.add_argument("--speed", type=float, default=1.0, help="pause multiplier: 1.5 = slower, 0.7 = faster")
     ap.add_argument("--headed", action="store_true", help="show the browser while recording")
+    ap.add_argument("--user", default="admin")
+    ap.add_argument("--password", help="sign-in password when recording an app you started yourself")
     args = ap.parse_args()
     url = args.url.rstrip("/")
 
     server = None
+    password = args.password
+    datadir = None
     if not reachable(url):
         port = url.rsplit(":", 1)[-1] if url.count(":") == 2 else "8000"
-        print(f"Starting NetSentinel on port {port} ...")
+        print(f"Starting NetSentinel (demo mode) on port {port} ...")
+        datadir = tempfile.mkdtemp(prefix="netsentinel-demo-video-")
+        password = "demo-recording-" + os.urandom(4).hex()
+        env = dict(os.environ, NETSENTINEL_DEMO="1", NETSENTINEL_DATA=datadir,
+                   NETSENTINEL_ADMIN_PASSWORD=password)
         server = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port", port],
-                                  cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                  cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(40):
             if reachable(url):
                 break
@@ -230,7 +273,9 @@ def main():
             server.terminate()
             sys.exit(f"Could not start the app at {url}. Run ./run.sh in another terminal and retry.")
     else:
-        print(f"Using the app already running at {url} (restart it first for a clean demo).")
+        if not password:
+            sys.exit(f"An app is already running at {url}: stop it, or pass --password to sign in to it.")
+        print(f"Using the app already running at {url} (start it with ./run.sh --demo for the sample network).")
 
     out = Path(args.out).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -243,7 +288,8 @@ def main():
             ctx.add_init_script(OVERLAY_JS)
             page = ctx.new_page()
             page.goto(url + "/#/")
-            print("Recording ... (about 2 minutes)")
+            login(page, args.user, password)
+            print("Recording ... (about 3 minutes)")
             try:
                 script(Demo(page, args.speed))
             finally:
@@ -255,6 +301,8 @@ def main():
     finally:
         if server:
             server.terminate()
+        if datadir:
+            shutil.rmtree(datadir, ignore_errors=True)
 
     print(f"Saved {out}")
     if shutil.which("ffmpeg"):

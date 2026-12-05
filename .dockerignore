@@ -2,3 +2,7 @@
 __pycache__
 *.pyc
 dist
+data/
+data-demo/
+.git
+tests/

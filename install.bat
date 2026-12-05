@@ -8,4 +8,5 @@ if not exist .venv\Scripts\python.exe (
 .venv\Scripts\python.exe -m pip install --upgrade pip
 .venv\Scripts\python.exe -m pip install -r requirements.txt || exit /b 1
 echo.
-echo Installed. Start it with: run.bat   (then open http://127.0.0.1:8000)
+echo Installed. Start it with: run.bat   (or run.bat --demo for the sample network)
+echo Then open http://127.0.0.1:8000 and sign in as admin with the password printed on first start.

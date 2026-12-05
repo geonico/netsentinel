@@ -6,3 +6,5 @@ wheels/
 demo/*.webm
 demo/*.mp4
 demo/.video-tmp/
+data/
+data-demo/

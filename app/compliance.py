@@ -14,11 +14,17 @@ RULES = [
         "category": "Management plane",
         "description": "Clear-text Telnet must not be enabled for device management.",
         "patterns": {
+            "panos": r"^set deviceconfig system service disable-telnet no\b",
+            "fortios": r"^\s*set admin-telnet enable\b",
+            "asa": r"^telnet \S+ \S+ \S+",
             "ios": r"^\s*transport input .*telnet",
             "eos": r"^management telnet\n\s+no shutdown",
             "junos": r"^set system services telnet\b",
         },
         "remediation": {
+            "panos": "set deviceconfig system service disable-telnet yes",
+            "fortios": "config system global\n    set admin-telnet disable\nend",
+            "asa": "clear configure telnet",
             "ios": "line vty 0 4\n transport input ssh",
             "eos": "management telnet\n   shutdown",
             "junos": "delete system services telnet",
@@ -29,11 +35,17 @@ RULES = [
         "category": "Management plane",
         "description": "SNMP communities 'public' and 'private' are forbidden.",
         "patterns": {
+            "panos": r"snmp-community-string (public|private)\b",
+            "fortios": r'^config system snmp community\n\s+edit \d+\n\s+set name "(public|private)"',
+            "asa": r"^snmp-server community (public|private)\b",
             "ios": r"^snmp-server community (public|private)\b",
             "eos": r"^snmp-server community (public|private)\b",
             "junos": r"^set snmp community (public|private)\b",
         },
         "remediation": {
+            "panos": "set deviceconfig system snmp-setting access-setting version v2c snmp-community-string <vault-secret>",
+            "fortios": 'config system snmp community\n    edit 1\n        set name "<vault-secret>"\n    next\nend',
+            "asa": "no snmp-server community public\nsnmp-server community <vault-secret>",
             "ios": "no snmp-server community public\nsnmp-server community <vault-secret> RO",
             "eos": "no snmp-server community public\nsnmp-server community <vault-secret> ro",
             "junos": "delete snmp community public\nset snmp community <vault-secret> authorization read-only",
@@ -44,10 +56,12 @@ RULES = [
         "category": "Management plane",
         "description": "SSH must be restricted to protocol version 2.",
         "patterns": {
+            "asa": r"^ssh version 2\b",
             "ios": r"^ip ssh version 2\b",
             "junos": r"^set system services ssh protocol-version v2\b",
         },
         "remediation": {
+            "asa": "ssh version 2",
             "ios": "ip ssh version 2",
             "junos": "set system services ssh protocol-version v2",
         },
@@ -57,11 +71,17 @@ RULES = [
         "category": "Access control",
         "description": "Logins must authenticate against TACACS+ with local fallback.",
         "patterns": {
+            "panos": r"^set deviceconfig system authentication-profile \S+",
+            "fortios": r"^config user tacacs\+",
+            "asa": r"^aaa authentication ssh console \S+",
             "ios": r"^aaa authentication login default group tacacs\+",
             "eos": r"^aaa authentication login default group tacacs\+",
             "junos": r"^set system authentication-order \[ tacplus",
         },
         "remediation": {
+            "panos": "set deviceconfig system authentication-profile TACACS",
+            "fortios": 'config user tacacs+\n    edit "CORP-TACACS"\n        set server "10.0.0.30"\n    next\nend',
+            "asa": "aaa-server CORP-TACACS protocol tacacs+\naaa authentication ssh console CORP-TACACS LOCAL",
             "ios": "aaa new-model\naaa authentication login default group tacacs+ local",
             "eos": "aaa authentication login default group tacacs+ local",
             "junos": "set system authentication-order [ tacplus password ]",
@@ -72,11 +92,17 @@ RULES = [
         "category": "Operations",
         "description": "Devices must sync to the corporate NTP server 10.0.0.10.",
         "patterns": {
+            "panos": r"ntp-server-address 10\.0\.0\.10\b",
+            "fortios": r'^\s*set server "10\.0\.0\.10"',
+            "asa": r"^ntp server 10\.0\.0\.10\b",
             "ios": r"^ntp server 10\.0\.0\.10\b",
             "eos": r"^ntp server 10\.0\.0\.10\b",
             "junos": r"^set system ntp server 10\.0\.0\.10\b",
         },
         "remediation": {
+            "panos": "set deviceconfig system ntp-servers primary-ntp-server ntp-server-address 10.0.0.10",
+            "fortios": 'config system ntp\n    config ntpserver\n        edit 1\n            set server "10.0.0.10"\n        next\n    end\nend',
+            "asa": "ntp server 10.0.0.10 prefer",
             "ios": "ntp server 10.0.0.10 prefer",
             "eos": "ntp server 10.0.0.10 prefer",
             "junos": "set system ntp server 10.0.0.10 prefer",
@@ -87,11 +113,17 @@ RULES = [
         "category": "Operations",
         "description": "Logs must be forwarded to the central syslog collector 10.0.0.20.",
         "patterns": {
+            "panos": r"^set shared log-settings syslog \S+ server \S+ server 10\.0\.0\.20\b",
+            "fortios": r'^config log syslogd setting\n\s+set status enable\n\s+set server "10\.0\.0\.20"',
+            "asa": r"^logging host \S+ 10\.0\.0\.20\b",
             "ios": r"^logging host 10\.0\.0\.20\b",
             "eos": r"^logging host 10\.0\.0\.20\b",
             "junos": r"^set system syslog host 10\.0\.0\.20\b",
         },
         "remediation": {
+            "panos": "set shared log-settings syslog CORP-SYSLOG server central server 10.0.0.20",
+            "fortios": 'config log syslogd setting\n    set status enable\n    set server "10.0.0.20"\nend',
+            "asa": "logging host inside 10.0.0.20",
             "ios": "logging host 10.0.0.20",
             "eos": "logging host 10.0.0.20",
             "junos": "set system syslog host 10.0.0.20 any notice",
@@ -109,11 +141,17 @@ RULES = [
         "category": "Legal",
         "description": "A legal warning banner must be shown before login.",
         "patterns": {
+            "panos": r"^set deviceconfig system login-banner\b",
+            "fortios": r"^\s*set pre-login-banner enable\b",
+            "asa": r"^banner (motd|login)\b",
             "ios": r"^banner (motd|login)\b",
             "eos": r"^banner (motd|login)\b",
             "junos": r"^set system login message\b",
         },
         "remediation": {
+            "panos": 'set deviceconfig system login-banner "Authorized access only. Activity is monitored."',
+            "fortios": "config system global\n    set pre-login-banner enable\nend",
+            "asa": "banner motd Authorized access only. Activity is monitored.",
             "ios": "banner motd ^C\nAuthorized access only. Activity is monitored.\n^C",
             "eos": "banner motd\nAuthorized access only. Activity is monitored.\nEOF",
             "junos": 'set system login message "Authorized access only. Activity is monitored."',
@@ -132,7 +170,7 @@ def _line_no(text, pos):
 
 def evaluate(device, config_text):
     """Return one result per rule: status pass / fail / na, plus evidence."""
-    fam = device["family"]
+    fam = device["platform"]
     results = []
     for rule in RULES:
         rx = _COMPILED[rule["id"]].get(fam)

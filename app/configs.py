@@ -28,12 +28,100 @@ def default_options(device):
 
 
 def render(device, o):
-    family = device["family"]
-    if family == "junos":
-        return _render_junos(device, o)
-    if family == "eos":
-        return _render_eos(device, o)
-    return _render_ios(device, o)
+    fn = {"junos": _render_junos, "eos": _render_eos, "panos": _render_panos,
+          "fortios": _render_fortios, "asa": _render_asa}.get(device["platform"], _render_ios)
+    text = fn(device, o)
+    if o.get("fw_rules"):
+        from . import demo_fw
+        text += "\n".join(demo_fw.render_policy(device, o)) + "\n"
+    return text
+
+
+def _render_panos(device, o):
+    h = device["hostname"]
+    L = [f"set deviceconfig system hostname {h}",
+         "set deviceconfig system domain corp.example.net",
+         f"set deviceconfig system ip-address {device['ip']}",
+         "set deviceconfig system netmask 255.255.255.0",
+         f"set deviceconfig system service disable-telnet {'no' if o['telnet'] else 'yes'}",
+         "set deviceconfig system service disable-http yes"]
+    if o["banner"]:
+        L.append('set deviceconfig system login-banner "Authorized access only. Activity is monitored."')
+    if o["ntp"]:
+        L.append(f"set deviceconfig system ntp-servers primary-ntp-server ntp-server-address {o['ntp']}")
+    L.append(f"set deviceconfig system ntp-servers secondary-ntp-server ntp-server-address {NTP_SECONDARY}")
+    if o["snmp_community"]:
+        L.append("set deviceconfig system snmp-setting access-setting version v2c "
+                 f"snmp-community-string {o['snmp_community']}")
+    if o["aaa"]:
+        L += [f"set shared server-profile tacplus CORP-TACACS server PRIMARY address {TACACS_HOST}",
+              "set shared authentication-profile TACACS method tacplus server-profile CORP-TACACS",
+              "set deviceconfig system authentication-profile TACACS"]
+    if o["syslog"]:
+        L.append(f"set shared log-settings syslog CORP-SYSLOG server central server {SYSLOG_HOST}")
+    L += ["set mgt-config users admin permissions role-based superuser yes",
+          "set network interface ethernet ethernet1/1 layer3 ip 203.0.113.5/29",
+          f"set network interface ethernet ethernet1/2 layer3 ip 10.{device['ip'].split('.')[1]}.1.1/24",
+          "set zone untrust network layer3 ethernet1/1",
+          "set zone trust network layer3 ethernet1/2",
+          "set zone dmz network layer3 ethernet1/3"]
+    return "\n".join(L) + "\n"
+
+
+def _render_fortios(device, o):
+    L = ["config system global", f'    set hostname "{device["hostname"]}"',
+         f"    set admin-telnet {'enable' if o['telnet'] else 'disable'}",
+         "    set admin-sport 443", "    set timezone 12"]
+    if o["banner"]:
+        L.append("    set pre-login-banner enable")
+    L += ["end", "config system interface", '    edit "wan1"', "        set ip 203.0.113.5 255.255.255.248",
+          "        set allowaccess ping", "    next", '    edit "internal"',
+          f"        set ip {device['ip']} 255.255.255.0", "        set allowaccess ping https ssh snmp",
+          "    next", "end"]
+    if o["ntp"]:
+        L += ["config system ntp", "    set ntpsync enable", "    set type custom", "    config ntpserver",
+              "        edit 1", f'            set server "{o["ntp"]}"', "        next", "    end", "end"]
+    if o["snmp_community"]:
+        L += ["config system snmp community", "    edit 1", f'        set name "{o["snmp_community"]}"',
+              "    next", "end"]
+    if o["aaa"]:
+        L += ["config user tacacs+", '    edit "CORP-TACACS"', f'        set server "{TACACS_HOST}"',
+              "        set key ENC redacted", "    next", "end"]
+    if o["syslog"]:
+        L += ["config log syslogd setting", "    set status enable", f'    set server "{SYSLOG_HOST}"', "end"]
+    return "\n".join(L) + "\n"
+
+
+def _render_asa(device, o):
+    L = [": Saved", ":", f"ASA Version {device['os'].split()[-1]}", "!",
+         f"hostname {device['hostname']}", "domain-name corp.example.net",
+         "enable password ***** pbkdf2", "names", "!",
+         "interface GigabitEthernet0/0", " nameif outside", " security-level 0",
+         " ip address 203.0.113.5 255.255.255.248", "!",
+         "interface GigabitEthernet0/1", " nameif inside", " security-level 100",
+         f" ip address {device['ip']} 255.255.255.0", "!",
+         "interface GigabitEthernet0/2", " nameif dmz", " security-level 50",
+         f" ip address 10.{device['ip'].split('.')[1]}.60.1 255.255.255.0", "!"]
+    if o["banner"]:
+        L.append("banner motd Authorized access only. Activity is monitored.")
+    if o["aaa"]:
+        L += ["aaa-server CORP-TACACS protocol tacacs+",
+              f"aaa-server CORP-TACACS (inside) host {TACACS_HOST}", " key *****",
+              "aaa authentication ssh console CORP-TACACS LOCAL"]
+    if o["ssh_v2"]:
+        L.append("ssh version 2")
+    L.append("ssh 10.0.0.0 255.0.0.0 inside")
+    if o["telnet"]:
+        L.append("telnet 10.0.0.0 255.0.0.0 inside")
+    if o["syslog"]:
+        L += ["logging enable", "logging trap informational", f"logging host inside {SYSLOG_HOST}"]
+    if o["ntp"]:
+        L.append(f"ntp server {o['ntp']} prefer")
+    L.append(f"ntp server {NTP_SECONDARY}")
+    if o["snmp_community"]:
+        L.append(f"snmp-server community {o['snmp_community']}")
+    L.append(f"snmp-server location {device['city']}")
+    return "\n".join(L) + "\n"
 
 
 def _iface_lines_ios(device, o, prefix):

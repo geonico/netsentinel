@@ -11,4 +11,5 @@ fi
 .venv/bin/python -m pip install --upgrade pip
 .venv/bin/python -m pip install -r requirements.txt
 echo
-echo "Installed. Start it with: ./run.sh   (then open http://127.0.0.1:8000)"
+echo "Installed. Start it with: ./run.sh   (or ./run.sh --demo for the sample network)"
+echo "Then open http://127.0.0.1:8000 and sign in as admin with the password printed on first start."
