@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Query, Request, Response
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import core, demo, firewall, scheduler, security, settings
@@ -64,6 +64,8 @@ async def same_origin(request: Request, call_next):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "same-origin")
+    if request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"  # always revalidate (cheap 304 via ETag)
     return response
 
 
@@ -304,4 +306,9 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 @app.get("/")
 def index():
-    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-store"})
+    # Stamp asset URLs with their modification time so browsers never run a stale app.js / styles.css.
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    for name in ("styles.css", "app.js"):
+        stamp = int((STATIC / name).stat().st_mtime)
+        html = html.replace(f'"/static/{name}"', f'"/static/{name}?v={stamp}"')
+    return HTMLResponse(html, headers={"Cache-Control": "no-store"})

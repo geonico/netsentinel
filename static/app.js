@@ -131,8 +131,8 @@ document.getElementById("login-form").addEventListener("submit", async (e) => {
   err.textContent = "";
   try {
     await api("/api/login", { method: "POST",
-      body: { username: f.username.value, password: f.password.value } });
-    f.password.value = "";
+      body: { username: f.elements.username.value, password: f.elements.password.value } });
+    f.elements.password.value = "";
     document.getElementById("login").hidden = true;
     await boot();
   } catch (ex) {

@@ -226,6 +226,7 @@ dialog h2 { font-size: 16px; margin-bottom: 16px; }
 /* ---- login ---- */
 [hidden] { display: none !important; }  /* .login sets display, which would otherwise override hidden */
 .login { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); z-index: 50; }
+.login[hidden] { display: none; }
 .login .panel { width: min(360px, 92vw); padding: 26px; }
 .login .brand { padding: 0 0 18px; }
 .login .form { grid-template-columns: 1fr; }
