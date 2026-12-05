@@ -41,8 +41,17 @@ docker logs netsentinel        # shows the first admin password
 
 Open http://127.0.0.1:8000. On first start NetSentinel creates the user `admin`,
 prints a random password to the console and saves it to
-`data/initial-admin-password.txt`. Sign in, change it under **Settings**, then
-delete that file.
+`data/initial-admin-password.txt` (`data-demo/` in demo mode: the two modes have
+separate users and passwords). Sign in, change it under **Settings**, then
+delete that file. The password is only generated on the very first start.
+
+**Password not working / forgotten?** Reset it (the app can keep running):
+
+```bash
+.venv/bin/python -m app.reset_admin           # add --demo for demo mode
+# Windows: .venv\Scripts\python -m app.reset_admin
+# Docker:  docker exec netsentinel python -m app.reset_admin
+```
 
 ## First steps (real network)
 

@@ -28,6 +28,12 @@ async def lifespan(app):
         print(f"\n{banner}\n NetSentinel first start: created user 'admin'\n password: {pw}\n"
               f" (also saved to {settings.DATA_DIR / 'initial-admin-password.txt'})\n"
               f" Sign in and change it under Settings.\n{banner}\n", flush=True)
+    else:
+        pw_file = settings.DATA_DIR / "initial-admin-password.txt"
+        print(f"NetSentinel {'demo mode, ' if settings.DEMO else ''}data folder: {settings.DATA_DIR}\n"
+              + (f"  First-start admin password is in {pw_file} (unless it has since been changed).\n"
+                 if pw_file.exists() else "")
+              + f"  Forgot it? Run: python -m app.reset_admin{' --demo' if settings.DEMO else ''}", flush=True)
     if settings.DEMO:
         demo.seed()
     scheduler.start()
