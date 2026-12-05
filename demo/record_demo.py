@@ -120,10 +120,10 @@ def script(d: Demo):
     p = d.page
     # 1. Dashboard
     p.wait_for_selector(".kpi")
-    d.say("NetSentinel", "Network configuration & compliance management", 3.5)
+    d.say("NetSentinel", "Network configuration, compliance and firewall policy management", 3.5)
     d.move_to(p.locator(".kpi").nth(0))
     d.say("Dashboard: the health of the whole network at a glance",
-          "Devices up, fully compliant devices, open violations, recent config changes", 4)
+          "Devices up, compliance, open violations, firewall policy score, recent changes", 4)
     d.move_to(p.locator(".bar-row").first)
     d.say("Violations by severity, and compliance by site", "Every bar links to the detail behind it", 3.5)
     d.scroll(500)
@@ -142,14 +142,14 @@ def script(d: Demo):
     d.wait(0.6)
     d.move_to(p.locator("#f-site"))
     p.locator("#f-site").select_option("LON-DC2")
-    d.say("Filter by site, vendor or status", hold=2.5)
+    d.say("Filter by site, platform or status", hold=2.5)
     p.locator("#f-site").select_option("")
     d.wait(0.6)
 
     # 3. Device: config history + diff
     d.click(p.locator('a[href="#/device/nyc-core-rtr01"]'))
     p.wait_for_selector(".versions")
-    d.say("Device page: details, full config history and compliance", hold=3.5)
+    d.say("Device page: facts read from the device, full config history and compliance", hold=3.5)
     d.move_to(p.locator("#viewer"))
     d.say("Every backup is versioned. Compare any two versions line by line",
           "Green = added, red = removed", 4.5)
@@ -168,8 +168,8 @@ def script(d: Demo):
 
     # 5. Back up now
     d.click(p.locator("#backup"), pause=0.5)
-    d.say("Back up now: pull the running config on demand",
-          "New versions are stored and their changes shown automatically", 4)
+    d.say("Back up now: pull the running config over SSH on demand",
+          "A new version is stored only when the config actually changed", 4)
     d.wait(1.5)
 
     # 6. Unreachable device
@@ -177,13 +177,13 @@ def script(d: Demo):
     p.wait_for_selector("#backup")
     d.wait(1)
     d.click(p.locator("#backup"), pause=0.5)
-    d.say("Unreachable devices are reported clearly", "Nothing is stored when a backup fails", 4)
+    d.say("Unreachable devices are reported clearly", "Nothing is stored when a backup fails; the error stays on the device", 4)
 
     # 7. Compliance page
     d.nav("compliance")
     d.say("Compliance: 8 policy rules checked against every device", hold=3.5)
     d.move_to(p.locator("table").first)
-    d.say("Pass rate for each rule, by vendor", hold=3)
+    d.say("Pass rate for each rule, and which platforms it applies to", hold=3)
     d.click(p.locator('.chip[data-sev="critical"]'))
     d.say("Open violations, filterable by severity", hold=3)
     d.click(p.locator('.chip[data-sev=""]'))
@@ -210,24 +210,30 @@ def script(d: Demo):
     d.say("Discovery: find devices that aren't managed yet", hold=3)
     d.click(p.locator('.chip[data-p="10.10.0.0/24"]'), pause=0.4)
     d.click(p.locator("#scan-btn"), pause=0.3)
-    d.say("ICMP sweep, then SNMP identification", hold=2.5)
+    d.say("Ping and TCP sweep, then SNMP and SSH-banner identification", hold=2.5)
     p.wait_for_selector("#scan-out table")
     d.wait(1)
-    d.say("Hosts are sorted into managed, new, and ping-only", hold=3.5)
+    d.say("Hosts are sorted into managed, new, and reachable but unidentified", hold=3.5)
     add = p.locator("tr:has(.pill.new) [data-i]")
     if add.count():
         d.click(add, pause=0.8)
-        d.say("Pick the platform, site and credential profile", hold=2.5)
+        cred = p.locator('#dlg select[name="credential_id"]')
+        if cred.locator("option").count() > 1:
+            d.move_to(cred)
+            cred.select_option(index=1)
+        d.say("Confirm the platform, site and credential profile", hold=2.5)
         d.click(p.locator("#dlg-ok"), pause=1.0)
         d.say("Added: the first backup and compliance check run immediately", hold=3.5)
 
-    # 10. Settings and back to inventory
+    # 10. Activity, settings, and back to inventory
+    d.nav("activity")
+    d.say("Activity: every backup, scan and inventory change, with who ran it", hold=3.5)
     d.nav("settings")
     d.say("Settings: encrypted credential profiles, nightly backup schedule, users", hold=4)
     d.nav("inventory")
     d.say("The new device is now managed, alongside the rest", hold=3.5)
     d.nav("dashboard")
-    d.say("NetSentinel", "Inventory · Config history · Compliance · Discovery", 4)
+    d.say("NetSentinel", "Inventory · Config history · Compliance · Firewall audit · Discovery", 4)
     d.say("")
     d.wait(0.5)
 
