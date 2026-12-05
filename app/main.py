@@ -17,7 +17,7 @@ from .drivers import PLATFORMS
 log = logging.getLogger("netsentinel")
 STATIC = settings.ROOT / "static"
 COOKIE = "ns_session"
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 
 
 @asynccontextmanager
